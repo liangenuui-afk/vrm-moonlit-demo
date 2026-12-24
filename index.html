@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta property="og:title" content="月夜太虚 · 3D 动作演武场" />
+  <meta property="og:description" content="高精 3D 角色实时交互演示：自由旋转查看、12 组情绪表情、6 套剑术格斗动作与雷神级电影大招。" />
+  <meta name="description" content="高精 3D 角色实时交互演示：自由旋转查看、12 组情绪表情、6 套剑术格斗动作与雷神级电影大招。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23a855f7'/%3E%3C/svg%3E" />
+  <title>月夜太虚 · 3D 动作演武场</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080914;
+      font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+      color: #eef1ff;
+      user-select: none;
+    }
+    #app {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 38%, #1e133b 0%, #090816 72%);
+      color: #f2ecff;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+    #loading-overlay.done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .load-ring {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2.5px solid rgba(192, 132, 252, 0.22);
+      border-top-color: #c084fc;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .load-title {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+    }
+    .load-bar {
+      width: min(240px, 72vw);
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(192, 132, 252, 0.2);
+      overflow: hidden;
+    }
+    #load-fill {
+      width: 4%;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #9333ea, #e879f9);
+      transition: width 0.16s ease;
+    }
+    #load-text {
+      font-size: 12px;
+      color: #cbbcf2;
+      text-align: center;
+    }
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #hud.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .stats-pill {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(12, 14, 28, 0.68);
+      border: 1px solid rgba(168, 139, 250, 0.28);
+      backdrop-filter: blur(8px);
+      font-size: 12px;
+      letter-spacing: 0.03em;
+      color: #dcd8ff;
+    }
+    #audio-toggle {
+      pointer-events: auto;
+      cursor: pointer;
+      color: inherit;
+      font: inherit;
+      background: transparent;
+      border: 0;
+      white-space: nowrap;
+    }
+    .stats-pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #a855f7;
+      box-shadow: 0 0 8px #a855f7;
+    }
+    .slash-picker {
+      position: fixed;
+      bottom: 82px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+      color: #e5dcff;
+      font-size: 12px;
+      text-align: center;
+    }
+    .slash-picker summary, #slash-options {
+      width: fit-content;
+      margin: 4px auto;
+      padding: 5px 10px;
+      border: 1px solid #bf9aff55;
+      border-radius: 20px;
+      background: #100b28bb;
+      backdrop-filter: blur(12px);
+      cursor: pointer;
+    }
+    #slash-options { display: flex; gap: 4px; padding: 5px; }
+    #slash-options button {
+      border: 0;
+      border-radius: 16px;
+      padding: 7px 10px;
+      font: inherit;
+      color: inherit;
+      white-space: nowrap;
+      background: transparent;
+      cursor: pointer;
+    }
+    #slash-options button:hover { background: #a879ff33; }
+    #slash-options button[aria-pressed="true"] {
+      color: white;
+      background: #733bc7;
+      box-shadow: 0 0 12px #af68ff99, inset 0 0 0 1px #d5adff99;
+    }
+    @media (max-width: 540px) {
+      #slash-options { flex-wrap: wrap; justify-content: center; width: 90vw; }
+      #slash-options button { padding: 5px; }
+    }
+    .bottom-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: auto;
+    }
+    .ult-btn {
+      padding: 10px 24px;
+      border-radius: 999px;
+      border: 1px solid rgba(192, 132, 252, 0.55);
+      background: linear-gradient(135deg, rgba(88, 28, 135, 0.72), rgba(30, 27, 75, 0.82));
+      color: #f5f3ff;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 6px 24px rgba(126, 34, 206, 0.3);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .ult-btn:hover {
+      transform: translateY(-1px);
+      border-color: rgba(216, 180, 254, 0.9);
+    }
+    .ult-btn:active {
+      transform: translateY(0);
+    }
+  :root { --drawer: min(268px, 46vw); --reserve: 0px; }
+      body.tuning { --reserve: var(--drawer); }
+      #app { right: var(--reserve); }
+      .bottom-bar, .slash-picker { left: calc((100vw - var(--reserve)) / 2); }
+      #slash-options { max-width: calc(96vw - var(--reserve)); flex-wrap: wrap; justify-content: center; }
+      .stats-pill { max-width: calc(100vw - var(--reserve) - 114px); }
+      #toggle-tuner, #tuner {
+        position: fixed; right: 0; pointer-events: auto; z-index: 2;
+        background: #100b26df; border: 1px solid #bb9aff55;
+        backdrop-filter: blur(14px); color: #eee7ff; font: 12px "Microsoft YaHei", sans-serif;
+      }
+      #toggle-tuner { top: 15px; right: 10px; padding: 6px 12px; cursor: pointer; border-radius: 24px; z-index: 3; }
+      #tuner { top: 0; bottom: 0; width: var(--drawer); padding: 12px; overflow: auto; scrollbar-width: thin; color-scheme: dark; }
+      #tuner header, #tuner footer, #tuner label { display: flex; align-items: center; gap: 6px; }
+      #tuner header { height: 36px; font-weight: bold; }
+      #tuner footer, #tuner label { justify-content: space-between; min-height: 30px; }
+      #tuner button, #tuner select { background: #38225c; border: 1px solid #b88aff55; color: inherit; font: inherit; border-radius: 8px; padding: 5px 8px; cursor: pointer; }
+      #tuner button:hover, #toggle-tuner:hover { background: #7344b8; }
+      #tuner input { width: 0; flex: 1; accent-color: #be92ff; cursor: pointer; }
+      #tuner output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; color: #dbc3ff; }
+      #tuner section label:nth-child(3n+3), #tuner footer { border-top: 1px solid #aa84ff26; padding-top: 5px; margin-top: 5px; }
+      @media(max-width: 900px) { .stats-pill span:nth-last-child(-n+2) { display:none; } }
+      @media(max-width: 540px) {
+        body.tuning { --reserve: 0px; }
+        body.tuning .bottom-bar, body.tuning .slash-picker { opacity: 0; pointer-events: none; }
+        #tuner {
+          top: auto;
+          left: 0;
+          right: 0;
+          bottom: 0;
+          width: 100%;
+          max-height: 42vh;
+          border-radius: 18px 18px 0 0;
+          border-bottom: 0;
+          padding: 10px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+          box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.62);
+        }
+        #tuner label, #tuner footer { flex-wrap: wrap; }
+        #tuner input { order: 3; flex-basis: 100%; }
+        #tuner header { margin-top: 0; height: 32px; }
+        .stats-pill {
+          top: calc(12px + env(safe-area-inset-top, 0px));
+          left: 12px;
+          gap: 7px;
+          padding: 5px 10px;
+          font-size: 11px;
+          max-width: calc(100vw - 122px);
+        }
+        #hud-size, .stats-pill .sep-size { display: none; }
+        #toggle-tuner {
+          top: calc(12px + env(safe-area-inset-top, 0px));
+          right: 12px;
+          padding: 6px 11px;
+          font-size: 12px;
+        }
+        .slash-picker { bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
+        .bottom-bar { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
+        .ult-btn { padding: 10px 22px; font-size: 14px; white-space: nowrap; }
+        .key-hint { display: none; }
+      }
+    </style>
+  <script type="module" crossorigin src="./assets/index-F_NcQGeN.js"></script>
+</head>
+<body>
+  <div id="loading-overlay" role="status" aria-live="polite">
+    <div class="load-ring" aria-hidden="true"></div>
+    <div class="load-title">月夜太虚 · 3D 演武场</div>
+    <div class="load-bar"><div id="load-fill"></div></div>
+    <div id="load-text">正在召唤角色… 0%</div>
+  </div>
+  <div id="app"></div>
+  <div id="hud">
+    <div class="stats-pill">
+      <span class="dot"></span>
+      <span id="hud-fps">-- FPS</span>
+      <span class="sep-size">|</span>
+      <span id="hud-size">VRM: -- MB</span>
+      <button id="audio-toggle" type="button" aria-label="静音" aria-pressed="false" title="M 切换静音">🔊 音频</button>
+      <span>|</span>
+      <span>1 待机 | 2 挥斩 | F1-F6 选片 | Q 大招 | D 压暗 | T 调参 | H 隐藏</span>
+    </div>
+    <button id="toggle-tuner" aria-controls="tuner" aria-expanded="false">✨ 表情/调参</button>
+      <aside id="tuner" hidden aria-label="动作微调"></aside>
+      <details class="slash-picker" open>
+      <summary>挥斩选片</summary>
+      <div id="slash-options" role="group" aria-label="挥斩动作"></div>
+    </details>
+    <div class="bottom-bar">
+      <button id="btn-ult" class="ult-btn" type="button">⚡ 雷神大招<span class="key-hint"> [Q]</span></button>
+    </div>
+  </div>
+</body>
+</html>
