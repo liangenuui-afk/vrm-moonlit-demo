@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta property="og:title" content="月夜太虚 · 3D 动作演武场" />
-  <meta property="og:description" content="高精 3D 角色实时交互演示：自由旋转查看、12 组情绪表情、6 套剑术格斗动作与雷神级电影大招。" />
-  <meta name="description" content="高精 3D 角色实时交互演示：自由旋转查看、12 组情绪表情、6 套剑术格斗动作与雷神级电影大招。" />
+  <meta property="og:description" content="在月夜演武场切换第一人称与第三人称，体验四段连斩、格挡弹反与雷神大招。" />
+  <meta name="description" content="在月夜演武场切换第一人称与第三人称，体验四段连斩、格挡弹反与雷神大招。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23a855f7'/%3E%3C/svg%3E" />
   <title>月夜太虚 · 3D 动作演武场</title>
   <style>
@@ -102,7 +102,7 @@
       letter-spacing: 0.03em;
       color: #dcd8ff;
     }
-    #audio-toggle {
+    #audio-toggle, #quality-toggle {
       pointer-events: auto;
       cursor: pointer;
       color: inherit;
@@ -110,6 +110,24 @@
       background: transparent;
       border: 0;
       white-space: nowrap;
+    }
+    #hud .stats-pill #quality-toggle {
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 12px;
+      font: 500 12px 'Segoe UI','Microsoft YaHei',sans-serif;
+      letter-spacing: .04em;
+      color: #f5efff;
+      border: 1px solid #d4ccf250;
+      border-radius: 4px;
+      background: #1916358c;
+    }
+    #hud .stats-pill #quality-toggle:hover { border-color: #efd691; }
+    body #hud #toggle-tuner { right: 188px; }
+    @media(max-width:860px),(any-pointer:coarse) {
+      #hud .stats-pill #quality-toggle { padding: 0 9px; }
     }
     .stats-pill .dot {
       width: 7px;
@@ -248,7 +266,10 @@
         .key-hint { display: none; }
       }
     </style>
-  <script type="module" crossorigin src="./assets/index-F_NcQGeN.js"></script>
+  <script type="module" crossorigin src="./assets/index-wbCzfD_y.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-CCtCLMoR.js">
+  <link rel="modulepreload" crossorigin href="./assets/vrm-DZ7PsoDZ.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-5_ywqQq-.css">
 </head>
 <body>
   <div id="loading-overlay" role="status" aria-live="polite">
@@ -259,24 +280,40 @@
   </div>
   <div id="app"></div>
   <div id="hud">
+    <span id="fp-reticle" hidden aria-hidden="true"></span>
+    <div class="view-actions">
+      <button id="view-toggle" title="切换视角 V">1P</button>
+      <button id="target-assist" title="镜头锁定 Tab">锁定</button>
+      <button id="view-lock" hidden title="Esc 释放鼠标">锁定鼠标</button>
+    </div>
     <div class="stats-pill">
       <span class="dot"></span>
       <span id="hud-fps">-- FPS</span>
       <span class="sep-size">|</span>
       <span id="hud-size">VRM: -- MB</span>
-      <button id="audio-toggle" type="button" aria-label="静音" aria-pressed="false" title="M 切换静音">🔊 音频</button>
+      <button id="audio-toggle" type="button" aria-label="静音" aria-pressed="false" title="M 切换静音">音频</button>
+      <button id="quality-toggle" type="button" aria-label="切换画质">画质:均衡</button>
       <span>|</span>
-      <span>1 待机 | 2 挥斩 | F1-F6 选片 | Q 大招 | D 压暗 | T 调参 | H 隐藏</span>
+      <span>1 待机　2 挥斩　<span id="pick-keys"></span> 选片　B 压暗　T 调参　H 隐藏　M 静音</span>
     </div>
-    <button id="toggle-tuner" aria-controls="tuner" aria-expanded="false">✨ 表情/调参</button>
+    <button id="toggle-tuner" aria-controls="tuner" aria-expanded="false">调参</button>
       <aside id="tuner" hidden aria-label="动作微调"></aside>
-      <details class="slash-picker" open>
+      <details class="slash-picker">
       <summary>挥斩选片</summary>
       <div id="slash-options" role="group" aria-label="挥斩动作"></div>
     </details>
-    <div class="bottom-bar">
-      <button id="btn-ult" class="ult-btn" type="button">⚡ 雷神大招<span class="key-hint"> [Q]</span></button>
+    <div class="move-readout"><small id="combat-phase"></small><strong id="combat-state"></strong></div>
+    <div class="key-guide">
+      <div>WASD 移动　左键 / J 连斩　F 格挡　Shift 闪避</div>
+      <div>K 重斩　L 回旋　E 高跟飞踢　C 居合　R 跳劈　Q 雷神</div>
+      <div>V 视角　I 观刀　Tab 锁定　H 界面　N 再战</div>
     </div>
+    <div id="combat-stick" hidden><i></i></div>
+    <nav class="combat-fan" aria-label="战斗">
+      <button id="combat-block" aria-label="格挡与弹反">格挡</button>
+      <button id="combat-attack" aria-label="普通攻击">普攻</button><button id="combat-dodge" aria-label="闪避翻滚">闪避</button>
+      <button id="combat-skill" aria-label="高跟飞踢">飞踢</button><button id="combat-ultimate" aria-label="雷神大招">雷神</button>
+    </nav>
   </div>
 </body>
 </html>
